@@ -1,5 +1,7 @@
 # Pokédex Android App
 
+<img src="app/f1f47d57-7766-4a4b-b00e-333d058b777b.png" />
+
 A Kotlin + Jetpack Compose Pokémon browser using MVVM, Retrofit, Room, Hilt, Navigation Compose, and Coil.
 
 ## Package
