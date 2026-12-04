@@ -2,19 +2,24 @@ package com.seintseintthu.pokedex.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.seintseintthu.pokedex.data.local.FavoritePokemon
 import com.seintseintthu.pokedex.domain.model.Pokemon
 import com.seintseintthu.pokedex.domain.repository.PokemonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val pokemon: List<Pokemon> = emptyList(),
+    val favorites: List<FavoritePokemon> = emptyList(),
     val query: String = "",
+    val selectedTab: Int = 0, // 0: All, 1: Favorites
     val isLoading: Boolean = false,
     val error: String? = null,
     val endReached: Boolean = false
@@ -25,13 +30,22 @@ class HomeViewModel @Inject constructor(
     private val repository: PokemonRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
-    private var offset = 0
-    private val pageSize = 30
+    private val _favorites = repository.observeFavorites()
 
-    init { loadNextPage() }
+    val uiState: StateFlow<HomeUiState> = combine(_uiState, _favorites) { state, favs ->
+        state.copy(favorites = favs)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
+
+    private var offset = 0
+    private val pageSize = 40
+
+    init {
+        loadNextPage()
+    }
 
     fun onQueryChange(value: String) = _uiState.update { it.copy(query = value) }
+
+    fun onTabSelected(index: Int) = _uiState.update { it.copy(selectedTab = index) }
 
     fun loadNextPage() {
         if (_uiState.value.isLoading || _uiState.value.endReached) return
@@ -48,7 +62,22 @@ class HomeViewModel @Inject constructor(
                 }
                 offset += pageSize
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.localizedMessage ?: "Something went wrong") }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.localizedMessage ?: "Unable to load Pokémon list"
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleFavorite(pokemon: Pokemon, isFavorite: Boolean) {
+        viewModelScope.launch {
+            if (isFavorite) {
+                repository.removeFavorite(pokemon.id)
+            } else {
+                repository.addFavorite(pokemon)
             }
         }
     }
