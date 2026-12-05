@@ -26,8 +26,6 @@ class PokemonRepositoryImpl @Inject constructor(
             name = dto.name,
             height = dto.height,
             weight = dto.weight,
-            imageUrl = dto.sprites.other?.official_artwork?.front_default
-                ?: dto.sprites.front_default.orEmpty(),
             types = dto.types.map { it.type.name },
             abilities = dto.abilities.map { it.ability.name },
             stats = dto.stats.map { it.stat.name to it.base_stat }

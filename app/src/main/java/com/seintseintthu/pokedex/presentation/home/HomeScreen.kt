@@ -1,6 +1,9 @@
 package com.seintseintthu.pokedex.presentation.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,8 +23,10 @@ import androidx.compose.material.icons.filled.CatchingPokemon
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -40,13 +46,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.seintseintthu.pokedex.domain.model.Pokemon
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
     onPokemonClick: (Pokemon) -> Unit,
-    viewModel: HomeViewModel = hiltViewModel()
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToAbout: () -> Unit = {},
+    viewModel: HomeViewModel = hiltViewModel(),
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    sharedTransitionScope: SharedTransitionScope? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val useCompactGrid by viewModel.useCompactGrid.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
 
     val favoriteIds = remember(state.favorites) {
@@ -126,6 +137,22 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onNavigateToAbout) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "About",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -235,11 +262,11 @@ fun HomeScreen(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(if (useCompactGrid) 3 else 2),
                         state = gridState,
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (useCompactGrid) 8.dp else 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (useCompactGrid) 8.dp else 12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(
@@ -250,8 +277,11 @@ fun HomeScreen(
                             PokemonCard(
                                 pokemon = pokemon,
                                 isFavorite = isFav,
+                                isCompact = useCompactGrid,
                                 onClick = { onPokemonClick(pokemon) },
-                                onToggleFavorite = { viewModel.toggleFavorite(pokemon, isFav) }
+                                onToggleFavorite = { viewModel.toggleFavorite(pokemon, isFav) },
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                sharedTransitionScope = sharedTransitionScope
                             )
                         }
 
@@ -277,25 +307,33 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PokemonCard(
     pokemon: Pokemon,
     isFavorite: Boolean,
+    isCompact: Boolean = false,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    sharedTransitionScope: SharedTransitionScope?
 ) {
     val heartColor by animateColorAsState(
         targetValue = if (isFavorite) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         label = "favoriteColorAnimation"
     )
 
+    val cardHeight = if (isCompact) 155.dp else 185.dp
+    val glowSize = if (isCompact) 70.dp else 90.dp
+    val imageSize = if (isCompact) 72.dp else 100.dp
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(185.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .height(cardHeight)
+            .clip(RoundedCornerShape(if (isCompact) 18.dp else 24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(if (isCompact) 18.dp else 24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
@@ -305,9 +343,9 @@ private fun PokemonCard(
             // Background Glow Circle
             Box(
                 modifier = Modifier
-                    .size(90.dp)
+                    .size(glowSize)
                     .align(Alignment.TopCenter)
-                    .offset(y = 12.dp)
+                    .offset(y = if (isCompact) 8.dp else 12.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             )
@@ -317,31 +355,47 @@ private fun PokemonCard(
                 onClick = onToggleFavorite,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(36.dp)
+                    .padding(2.dp)
+                    .size(if (isCompact) 30.dp else 36.dp)
             ) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Toggle favorite",
                     tint = heartColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
                 )
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp),
+                    .padding(if (isCompact) 8.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
+                // Shared Element Image Modifier
+                val imageModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                    with(sharedTransitionScope) {
+                        Modifier
+                            .sharedElement(
+                                rememberSharedContentState(key = "pokemon-image-${pokemon.id}"),
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                            .size(imageSize)
+                            .padding(top = 2.dp)
+                    }
+                } else {
+                    Modifier
+                        .size(imageSize)
+                        .padding(top = 2.dp)
+                }
+
                 // Pokemon Image
                 AsyncImage(
                     model = pokemon.imageUrl,
                     contentDescription = pokemon.name,
-                    modifier = Modifier
-                        .size(100.dp)
-                        .padding(top = 4.dp)
+                    contentScale = ContentScale.Fit,
+                    modifier = imageModifier
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

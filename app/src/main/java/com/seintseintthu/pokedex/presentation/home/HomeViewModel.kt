@@ -3,6 +3,7 @@ package com.seintseintthu.pokedex.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.seintseintthu.pokedex.data.local.FavoritePokemon
+import com.seintseintthu.pokedex.data.repository.UserPreferencesRepository
 import com.seintseintthu.pokedex.domain.model.Pokemon
 import com.seintseintthu.pokedex.domain.repository.PokemonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,10 +28,14 @@ data class HomeUiState(
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repository: PokemonRepository
+    private val repository: PokemonRepository,
+    private val preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     private val _favorites = repository.observeFavorites()
+
+    val useCompactGrid: StateFlow<Boolean> = preferencesRepository.useCompactGrid
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val uiState: StateFlow<HomeUiState> = combine(_uiState, _favorites) { state, favs ->
         state.copy(favorites = favs)

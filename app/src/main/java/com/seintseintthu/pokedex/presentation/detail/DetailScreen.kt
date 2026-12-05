@@ -1,5 +1,8 @@
 package com.seintseintthu.pokedex.presentation.detail
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,13 +35,16 @@ import coil3.compose.AsyncImage
 import com.seintseintthu.pokedex.domain.model.PokemonDetail
 import com.seintseintthu.pokedex.ui.theme.PokemonTypeUtils
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DetailScreen(
     id: Int,
     name: String,
     imageUrl: String,
     onBack: () -> Unit,
-    viewModel: DetailViewModel = hiltViewModel()
+    viewModel: DetailViewModel = hiltViewModel(),
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    sharedTransitionScope: SharedTransitionScope? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(name, id) {
@@ -124,19 +131,34 @@ fun DetailScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                // Image Header Container
+                // Image Header Container with Shared Element
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(220.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    AsyncImage(
-                        model = state.detail?.imageUrl?.ifBlank { imageUrl } ?: imageUrl,
-                        contentDescription = name,
-                        modifier = Modifier
+                    val imageModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                        with(sharedTransitionScope) {
+                            Modifier
+                                .sharedElement(
+                                    rememberSharedContentState(key = "pokemon-image-$id"),
+                                    animatedVisibilityScope = animatedVisibilityScope
+                                )
+                                .size(210.dp)
+                                .padding(top = 8.dp)
+                        }
+                    } else {
+                        Modifier
                             .size(210.dp)
                             .padding(top = 8.dp)
+                    }
+
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = name,
+                        contentScale = ContentScale.Fit,
+                        modifier = imageModifier
                     )
                 }
 
